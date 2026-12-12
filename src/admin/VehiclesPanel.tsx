@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Zone } from "../data";
 import type { AppConfig, ManagedVehicle } from "../store/config";
 import {
@@ -21,8 +21,81 @@ function capacityLabel(included: number, max: number) {
 function money(value: number) {
   return `US$${value.toLocaleString("en-US", {
     minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
+    maximumFractionDigits: 2,
   })}`;
+}
+
+function parseMoney(raw: string) {
+  const cleaned = raw.replace(",", ".").replace(/[^\d.]/g, "");
+  if (!cleaned) return 0;
+  const value = Number(cleaned);
+  return Number.isFinite(value) ? Math.max(0, Math.round(value * 100) / 100) : 0;
+}
+
+function MoneyInput({
+  value,
+  onCommit,
+}: {
+  value: number;
+  onCommit: (next: number) => void;
+}) {
+  const [text, setText] = useState(String(value));
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) setText(String(value));
+  }, [value, focused]);
+
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      value={text}
+      onFocus={() => setFocused(true)}
+      onChange={(event) => {
+        const next = event.target.value.replace(",", ".");
+        if (next !== "" && !/^\d*\.?\d{0,2}$/.test(next)) return;
+        setText(next);
+      }}
+      onBlur={() => {
+        setFocused(false);
+        const parsed = parseMoney(text);
+        setText(String(parsed));
+        if (parsed !== value) onCommit(parsed);
+      }}
+    />
+  );
+}
+
+function CountInput({
+  value,
+  onCommit,
+}: {
+  value: number;
+  onCommit: (next: number) => void;
+}) {
+  const [text, setText] = useState(String(value));
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) setText(String(value));
+  }, [value, focused]);
+
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      value={text}
+      onFocus={() => setFocused(true)}
+      onChange={(event) => setText(event.target.value.replace(/\D/g, ""))}
+      onBlur={() => {
+        setFocused(false);
+        const parsed = Math.max(1, Math.min(40, Number(text) || 1));
+        setText(String(parsed));
+        if (parsed !== value) onCommit(parsed);
+      }}
+    />
+  );
 }
 
 export function VehiclesPanel({
@@ -291,29 +364,19 @@ export function VehiclesPanel({
               <div className="admin-xfer-card__capacity">
                 <label>
                   Incluidos en el precio base
-                  <input
-                    type="number"
-                    min={1}
-                    max={40}
+                  <CountInput
                     value={included}
-                    onChange={(event) =>
-                      updateVehicle(vehicle.id, {
-                        includedPassengers: Number(event.target.value) || 1,
-                      })
+                    onCommit={(includedPassengers) =>
+                      updateVehicle(vehicle.id, { includedPassengers })
                     }
                   />
                 </label>
                 <label>
                   Capacidad máxima
-                  <input
-                    type="number"
-                    min={1}
-                    max={40}
+                  <CountInput
                     value={vehicle.maxPassengers}
-                    onChange={(event) =>
-                      updateVehicle(vehicle.id, {
-                        maxPassengers: Number(event.target.value) || 1,
-                      })
+                    onCommit={(maxPassengers) =>
+                      updateVehicle(vehicle.id, { maxPassengers })
                     }
                   />
                 </label>
@@ -340,17 +403,10 @@ export function VehiclesPanel({
                     Ida
                     <span>
                       <b>US$</b>
-                      <input
-                        type="number"
-                        min={0}
+                      <MoneyInput
                         value={fare.oneWay}
-                        onChange={(event) =>
-                          setFare(
-                            vehicle.id,
-                            zone,
-                            "oneWay",
-                            Number(event.target.value) || 0,
-                          )
+                        onCommit={(oneWay) =>
+                          setFare(vehicle.id, zone, "oneWay", oneWay)
                         }
                       />
                     </span>
@@ -359,17 +415,10 @@ export function VehiclesPanel({
                     Ida y vuelta
                     <span>
                       <b>US$</b>
-                      <input
-                        type="number"
-                        min={0}
+                      <MoneyInput
                         value={fare.roundTrip}
-                        onChange={(event) =>
-                          setFare(
-                            vehicle.id,
-                            zone,
-                            "roundTrip",
-                            Number(event.target.value) || 0,
-                          )
+                        onCommit={(roundTrip) =>
+                          setFare(vehicle.id, zone, "roundTrip", roundTrip)
                         }
                       />
                     </span>
@@ -387,17 +436,10 @@ export function VehiclesPanel({
                     Extra ida
                     <span>
                       <b>US$</b>
-                      <input
-                        type="number"
-                        min={0}
+                      <MoneyInput
                         value={fare.extraOneWay}
-                        onChange={(event) =>
-                          setFare(
-                            vehicle.id,
-                            zone,
-                            "extraOneWay",
-                            Number(event.target.value) || 0,
-                          )
+                        onCommit={(extraOneWay) =>
+                          setFare(vehicle.id, zone, "extraOneWay", extraOneWay)
                         }
                       />
                     </span>
@@ -406,16 +448,14 @@ export function VehiclesPanel({
                     Extra ida y vuelta
                     <span>
                       <b>US$</b>
-                      <input
-                        type="number"
-                        min={0}
+                      <MoneyInput
                         value={fare.extraRoundTrip}
-                        onChange={(event) =>
+                        onCommit={(extraRoundTrip) =>
                           setFare(
                             vehicle.id,
                             zone,
                             "extraRoundTrip",
-                            Number(event.target.value) || 0,
+                            extraRoundTrip,
                           )
                         }
                       />

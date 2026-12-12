@@ -3466,6 +3466,20 @@ button.admin-cal__day.has-event:hover {
   color: var(--admin-muted);
 }
 
+.admin-xfer-card__capacity input,
+.admin-xfer-price input {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.admin-xfer-card__capacity input::-webkit-outer-spin-button,
+.admin-xfer-card__capacity input::-webkit-inner-spin-button,
+.admin-xfer-price input::-webkit-outer-spin-button,
+.admin-xfer-price input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
 .admin-xfer-card__capacity input {
   width: 100%;
   min-width: 0;

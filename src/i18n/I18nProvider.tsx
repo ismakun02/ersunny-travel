@@ -80,6 +80,69 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = locale === "zh" ? "zh-CN" : locale;
   }, [locale]);
 
+  // Native HTML5 bubbles follow the browser UI language (e.g. Spanish
+  // "Completa este campo" even when the site is English). Override them
+  // with messages from the active page locale.
+  useEffect(() => {
+    function isField(
+      target: EventTarget | null,
+    ): target is HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement {
+      return (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLSelectElement ||
+        target instanceof HTMLTextAreaElement
+      );
+    }
+
+    function messageFor(field: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement) {
+      const { validity } = field;
+      if (validity.valueMissing) return translate(locale, "validation.required");
+      if (validity.typeMismatch) {
+        if (field instanceof HTMLInputElement) {
+          if (field.type === "email") return translate(locale, "validation.email");
+          if (field.type === "url") return translate(locale, "validation.url");
+          if (field.type === "tel") return translate(locale, "validation.tel");
+        }
+        return translate(locale, "validation.required");
+      }
+      if (validity.badInput) return translate(locale, "validation.number");
+      if (validity.rangeUnderflow) {
+        return translate(locale, "validation.min", {
+          min: field.getAttribute("min") ?? "",
+        });
+      }
+      if (validity.rangeOverflow) {
+        return translate(locale, "validation.max", {
+          max: field.getAttribute("max") ?? "",
+        });
+      }
+      if (validity.patternMismatch) return translate(locale, "validation.pattern");
+      return "";
+    }
+
+    function onInvalid(event: Event) {
+      if (!isField(event.target)) return;
+      const field = event.target;
+      field.setCustomValidity("");
+      const message = messageFor(field);
+      if (message) field.setCustomValidity(message);
+    }
+
+    function clearCustom(event: Event) {
+      if (!isField(event.target)) return;
+      event.target.setCustomValidity("");
+    }
+
+    document.addEventListener("invalid", onInvalid, true);
+    document.addEventListener("input", clearCustom, true);
+    document.addEventListener("change", clearCustom, true);
+    return () => {
+      document.removeEventListener("invalid", onInvalid, true);
+      document.removeEventListener("input", clearCustom, true);
+      document.removeEventListener("change", clearCustom, true);
+    };
+  }, [locale]);
+
   const value = useMemo<I18nContextValue>(
     () => ({
       locale,

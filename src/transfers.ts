@@ -123,8 +123,9 @@ export function transferPrice(
   const pax = Math.max(0, Math.floor(passengers));
   const extras = Math.max(0, pax - included);
   const base = roundTrip ? fare.roundTrip : fare.oneWay;
-  // Always charge EXTRA_PER_WAY_USD per extra passenger, per leg.
-  const perExtra = roundTrip ? EXTRA_PER_WAY_USD * 2 : EXTRA_PER_WAY_USD;
+  const perExtra = roundTrip
+    ? fare.extraRoundTrip || EXTRA_PER_WAY_USD * 2
+    : fare.extraOneWay || EXTRA_PER_WAY_USD;
   return money2(base + extras * perExtra);
 }
 
@@ -143,15 +144,9 @@ export function buildTransferRates(
         zoneSurcharge[zone] ?? 0,
         zone,
       );
-      const merged = normalizeFare(existing?.[key], fallback);
-      // Keep catalog prices for known destination zones.
-      if (ZONE_ROUND_TRIP[zone] != null) {
-        merged.roundTrip = ZONE_ROUND_TRIP[zone];
-        merged.oneWay = oneWayFromRoundTrip(ZONE_ROUND_TRIP[zone]);
-        merged.extraOneWay = EXTRA_PER_WAY_USD;
-        merged.extraRoundTrip = EXTRA_PER_WAY_USD * 2;
-      }
-      rates[key] = merged;
+      // Catalog prices come from defaultFare when a rate is missing.
+      // Saved admin edits in `existing` must win so Traslados stays editable.
+      rates[key] = normalizeFare(existing?.[key], fallback);
     }
   }
   return rates;
@@ -178,6 +173,7 @@ export function fareFor(
   const fallback = defaultFare(
     vehicle?.basePrice ?? 0,
     config.zoneSurcharge[zone] ?? 0,
+    zone,
   );
   return normalizeFare(config.transferRates[rateKey(vehicleId, zone)], fallback);
 }
